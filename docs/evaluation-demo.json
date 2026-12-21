@@ -1,0 +1,322 @@
+{
+  "configuration": {
+    "feature_order": [
+      "orders",
+      "failures",
+      "freshness"
+    ],
+    "window_seconds": 5,
+    "job_seconds": 5,
+    "training_seed": 815,
+    "training_runs": [
+      100,
+      123
+    ],
+    "validation_runs": [
+      1000,
+      1009
+    ],
+    "persistence_windows": 2,
+    "healthy_ranges": {
+      "orders": [
+        0,
+        45
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "freshness": [
+        0,
+        5
+      ]
+    },
+    "threshold": 0.732144262869339,
+    "raw_threshold": 0.6562648979044293,
+    "freshness_baseline_threshold": 5.0
+  },
+  "evaluation_seeds": [
+    2000,
+    2009
+  ],
+  "windows_per_run": 32,
+  "isolation_forest_with_failure_guard": {
+    "healthy_runs": 10,
+    "false_incidents": 0,
+    "false_per_healthy_run": 0.0,
+    "schema": {
+      "runs": 10,
+      "detected": 10,
+      "rate": 1.0,
+      "median_completed_windows": 2.0,
+      "within_three": 10,
+      "premature_incidents": 0
+    },
+    "stall": {
+      "runs": 10,
+      "detected": 10,
+      "rate": 1.0,
+      "median_completed_windows": 3.0,
+      "within_three": 10,
+      "premature_incidents": 0
+    }
+  },
+  "raw_isolation_forest": {
+    "healthy_runs": 10,
+    "false_incidents": 0,
+    "false_per_healthy_run": 0.0,
+    "schema": {
+      "runs": 10,
+      "detected": 6,
+      "rate": 0.6,
+      "median_completed_windows": 7.5,
+      "within_three": 2,
+      "premature_incidents": 0
+    },
+    "stall": {
+      "runs": 10,
+      "detected": 10,
+      "rate": 1.0,
+      "median_completed_windows": 3.0,
+      "within_three": 10,
+      "premature_incidents": 0
+    }
+  },
+  "freshness_baseline": {
+    "healthy_runs": 10,
+    "false_incidents": 0,
+    "false_per_healthy_run": 0.0,
+    "schema": {
+      "runs": 10,
+      "detected": 10,
+      "rate": 1.0,
+      "median_completed_windows": 2.0,
+      "within_three": 10,
+      "premature_incidents": 0
+    },
+    "stall": {
+      "runs": 10,
+      "detected": 10,
+      "rate": 1.0,
+      "median_completed_windows": 3.0,
+      "within_three": 10,
+      "premature_incidents": 0
+    }
+  },
+  "investigation": {
+    "model": "fixture",
+    "scored_traces_per_cause": 5,
+    "correct_high_confidence": {
+      "schema_mismatch": 5,
+      "source_stall": 5
+    },
+    "missing_evidence_traces": 2,
+    "traces": [
+      {
+        "seed": 3000,
+        "expected": "schema_mismatch",
+        "cause": "schema_mismatch",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180000",
+          "schema:12",
+          "window:1800180000"
+        ],
+        "missing": [],
+        "seconds": 0.019,
+        "calls": 4,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3001,
+        "expected": "schema_mismatch",
+        "cause": "schema_mismatch",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180059",
+          "schema:13",
+          "window:1800180060"
+        ],
+        "missing": [],
+        "seconds": 0.019,
+        "calls": 4,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3002,
+        "expected": "schema_mismatch",
+        "cause": "schema_mismatch",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180118",
+          "schema:14",
+          "window:1800180120"
+        ],
+        "missing": [],
+        "seconds": 0.019,
+        "calls": 4,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3003,
+        "expected": "schema_mismatch",
+        "cause": "schema_mismatch",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180177",
+          "schema:2",
+          "window:1800180180"
+        ],
+        "missing": [],
+        "seconds": 0.021,
+        "calls": 4,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3004,
+        "expected": "schema_mismatch",
+        "cause": "schema_mismatch",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180236",
+          "schema:3",
+          "window:1800180240"
+        ],
+        "missing": [],
+        "seconds": 0.021,
+        "calls": 4,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3010,
+        "expected": "schema_mismatch",
+        "cause": "schema_mismatch",
+        "confidence": "Medium",
+        "correct": false,
+        "evidence_ids": [
+          "run:1800180600",
+          "window:1800180600"
+        ],
+        "missing": [
+          "Inspect the raw.orders schema transition and verify which field replaced amount_cents."
+        ],
+        "seconds": 0.023,
+        "calls": 4,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3000,
+        "expected": "source_stall",
+        "cause": "source_stall",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180000",
+          "source:1800179995",
+          "source:1800180000"
+        ],
+        "missing": [],
+        "seconds": 0.014,
+        "calls": 3,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3001,
+        "expected": "source_stall",
+        "cause": "source_stall",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180059",
+          "source:1800180055",
+          "source:1800180060"
+        ],
+        "missing": [],
+        "seconds": 0.016,
+        "calls": 3,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3002,
+        "expected": "source_stall",
+        "cause": "source_stall",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180118",
+          "source:1800180115",
+          "source:1800180120"
+        ],
+        "missing": [],
+        "seconds": 0.016,
+        "calls": 3,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3003,
+        "expected": "source_stall",
+        "cause": "source_stall",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180177",
+          "source:1800180175",
+          "source:1800180180"
+        ],
+        "missing": [],
+        "seconds": 0.016,
+        "calls": 3,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3004,
+        "expected": "source_stall",
+        "cause": "source_stall",
+        "confidence": "High",
+        "correct": true,
+        "evidence_ids": [
+          "run:1800180236",
+          "source:1800180235",
+          "source:1800180240"
+        ],
+        "missing": [],
+        "seconds": 0.017,
+        "calls": 3,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "seed": 3010,
+        "expected": "source_stall",
+        "cause": "source_stall",
+        "confidence": "Medium",
+        "correct": false,
+        "evidence_ids": [
+          "run:1800180600"
+        ],
+        "missing": [
+          "Compare producer heartbeat expiry and input counts before and during the first waiting run."
+        ],
+        "seconds": 0.017,
+        "calls": 3,
+        "input_tokens": 0,
+        "output_tokens": 0
+      }
+    ]
+  }
+}

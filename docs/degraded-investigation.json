@@ -1,0 +1,29 @@
+[
+  {
+    "case": "missing schema evidence",
+    "incident": "orders-1797876475",
+    "status": "Diagnosed",
+    "confidence": "Medium",
+    "open_checks": [
+      "Inspect the raw.orders schema transition and verify which field replaced amount_cents."
+    ],
+    "evidence_ids": [
+      "run:1797876475",
+      "window:1797876475"
+    ],
+    "tool_calls": 4,
+    "recovery_observed": true
+  },
+  {
+    "case": "no provider key",
+    "incident": "orders-1797876495",
+    "status": "Inconclusive",
+    "confidence": "Low",
+    "open_checks": [
+      "Model unavailable. Configure OPENAI_API_KEY or select fixture mode for rehearsal."
+    ],
+    "evidence_ids": [],
+    "tool_calls": 0,
+    "recovery_observed": true
+  }
+]

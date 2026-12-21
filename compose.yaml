@@ -1,0 +1,74 @@
+x-app: &app
+  build: .
+  init: true
+
+x-cadence: &cadence
+  DEMO_MODE: ${DEMO_MODE:-1}
+  WINDOW_SECONDS: ${WINDOW_SECONDS:-}
+  JOB_SECONDS: ${JOB_SECONDS:-}
+
+services:
+  postgres:
+    image: postgres:17.7-bookworm
+    environment:
+      POSTGRES_DB: pipeline
+      POSTGRES_PASSWORD: local-bootstrap-only
+      PLATFORM_PASSWORD: ${PLATFORM_PASSWORD:-local-simulator}
+      TELEMETRY_PASSWORD: ${TELEMETRY_PASSWORD:-local-telemetry}
+    volumes:
+      - platform:/var/lib/postgresql/data
+      - ./db/init.sh:/docker-entrypoint-initdb.d/01-platform.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "pipeline"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  simulator:
+    <<: *app
+    command: ["python", "-m", "detective.simulator"]
+    environment:
+      <<: *cadence
+      PGHOST: postgres
+      PGDATABASE: pipeline
+      PGUSER: platform_simulator
+      PGPASSWORD: ${PLATFORM_PASSWORD:-local-simulator}
+      TRAFFIC_SEED: ${TRAFFIC_SEED:-42}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "detective.worker"]
+    environment:
+      <<: *cadence
+      PGHOST: postgres
+      PGDATABASE: pipeline
+      PGUSER: telemetry_reader
+      PGPASSWORD: ${TELEMETRY_PASSWORD:-local-telemetry}
+      INVESTIGATOR_MODE: ${INVESTIGATOR_MODE:-openai}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - incidents:/state
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "detective/dashboard.py", "--server.address=0.0.0.0", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    environment: *cadence
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - incidents:/state
+    depends_on:
+      - worker
+
+volumes:
+  platform:
+  incidents:

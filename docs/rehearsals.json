@@ -1,0 +1,88 @@
+{
+  "model": "fixture",
+  "window_seconds": 5,
+  "rehearsals": [
+    {
+      "rehearsal": 1,
+      "scenario": "schema",
+      "incident": "orders-1797875845",
+      "cause": "schema_mismatch",
+      "confidence": "High",
+      "completed_windows_to_alert": 2,
+      "investigation_seconds": 0.056,
+      "tool_calls": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "evidence_ids": [
+        "run:1797875845",
+        "schema:2",
+        "window:1797875845"
+      ],
+      "recovered_at": 1797875880
+    },
+    {
+      "rehearsal": 1,
+      "scenario": "stall",
+      "incident": "orders-1797875890",
+      "cause": "source_stall",
+      "confidence": "High",
+      "completed_windows_to_alert": 2,
+      "investigation_seconds": 0.03,
+      "tool_calls": 3,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "evidence_ids": [
+        "run:1797875895",
+        "run:1797875890",
+        "source:1797875895",
+        "source:1797875890",
+        "source:1797875885",
+        "source:1797875880",
+        "source:1797875875",
+        "source:1797875870"
+      ],
+      "recovered_at": 1797875915
+    },
+    {
+      "rehearsal": 2,
+      "scenario": "schema",
+      "incident": "orders-1797875920",
+      "cause": "schema_mismatch",
+      "confidence": "High",
+      "completed_windows_to_alert": 2,
+      "investigation_seconds": 0.036,
+      "tool_calls": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "evidence_ids": [
+        "run:1797875920",
+        "schema:4",
+        "window:1797875920"
+      ],
+      "recovered_at": 1797875945
+    },
+    {
+      "rehearsal": 2,
+      "scenario": "stall",
+      "incident": "orders-1797875955",
+      "cause": "source_stall",
+      "confidence": "High",
+      "completed_windows_to_alert": 2,
+      "investigation_seconds": 0.05,
+      "tool_calls": 3,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "evidence_ids": [
+        "run:1797875960",
+        "run:1797875955",
+        "source:1797875960",
+        "source:1797875955",
+        "source:1797875950",
+        "source:1797875945",
+        "source:1797875940",
+        "source:1797875935"
+      ],
+      "recovered_at": 1797875980
+    }
+  ]
+}
