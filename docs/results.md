@@ -37,3 +37,9 @@ All four live faults opened a single alert within two completed windows of the m
 The [live Level 02 rehearsal](level2-rehearsal.json) contains both generated packages, including their cited telemetry and proposed impact, risks, validation and rollback. Each fault opened one alert in two completed windows. Both remained 20 seconds stale while their packages awaited human approval. The separate presenter reset restored freshness and closed the unreviewed packages.
 
 All 29 tests passed in Docker Compose with `RUN_PG_TESTS=1`. The suite covers denied platform writes, approval and rejection receipts, concurrent reviewers, recovery before review, and missing evidence or provider access. A separate Streamlit test with a temporary SQLite store exercised the review form and confirmed that recording approval left `changes_applied` false.
+
+## Final-stage checks
+
+The [final live rehearsal](final-rehearsal.json) exercised the original schema and stall scenarios and a third data-quality class. Each opened one High-severity incident after two completed windows, reached **Awaiting human approval** with High confidence, and remained stale until a separate presenter reset. The [exported packages and traces](examples/README.md) contain the actual cited records and the [usage declaration](usage.md) reconciles all ten tool calls.
+
+The full suite passed 37 tests in Docker Compose with PostgreSQL permission checks enabled. Coverage includes send-back receipts and preservation of older reviews, severity independent of confidence, a correct and an unrelated quality check, and an unsupported dependency error. The unsupported case remains Inconclusive, retains the cited failing run and opens no approval package.

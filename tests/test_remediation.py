@@ -59,7 +59,7 @@ def test_recovery_closes_pending_review(tmp_path):
     assert package["review"] is None and package["changes_applied"] is False
 
 
-@pytest.mark.parametrize(("decision", "state"), [("approve", "Approved"), ("reject", "Rejected")])
+@pytest.mark.parametrize(("decision", "state"), [("approve", "Approved"), ("reject", "Rejected"), ("send_back", "Sent back for revision")])
 def test_review_persists_without_mutating_diagnosis_or_health(tmp_path, decision, state):
     store, _ = finish_incident(tmp_path)
     incident_before = dict(store.query("SELECT * FROM incidents")[0])
@@ -99,3 +99,18 @@ def test_existing_database_adds_tables_without_reopening_legacy_incidents(tmp_pa
     store.initialize()
     assert store.approval_package("legacy") is None
     assert store.query("SELECT result FROM incidents WHERE id='legacy'")[0]["result"] == "{}"
+
+
+def test_existing_reviews_survive_send_back_migration(tmp_path):
+    store, _ = finish_incident(tmp_path)
+    assert store.record_review("test", "approve", "Reviewer", "Original decision", 11)
+    with store.connect() as conn:
+        conn.execute("ALTER TABLE approval_reviews RENAME TO tmp_current")
+        conn.execute(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS approval_reviews"):]
+                     .replace("('approve', 'reject', 'send_back')", "('approve', 'reject')"))
+        conn.execute("INSERT INTO approval_reviews SELECT * FROM tmp_current")
+        conn.execute("DROP TABLE tmp_current")
+    store.initialize()
+    store.initialize()
+    assert store.approval_package("test")["review"]["decision"] == "approve"
+    assert "send_back" in store.query("SELECT sql FROM sqlite_master WHERE name='approval_reviews'")[0]["sql"]

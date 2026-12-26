@@ -27,7 +27,7 @@ def test_effective_grants_and_identity():
                       has_table_privilege(c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid WHERE n.nspname='telemetry'"""
         ).fetchall()
-        assert {view[0] for view in views} == {"lineage", "metric_windows", "job_runs", "schema_changes", "source_health"}
+        assert {view[0] for view in views} == {"lineage", "metric_windows", "job_runs", "schema_changes", "source_health", "quality_checks"}
         assert all(read and not write for _, read, write in views)
 
 

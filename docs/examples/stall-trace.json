@@ -1,0 +1,293 @@
+{
+  "incident_id": "orders-1798285795",
+  "dataset": "analytics.hourly_revenue",
+  "status": "Diagnosed",
+  "opened_at": 1798285800,
+  "recovered_at": 1798285820,
+  "triage": {
+    "severity": "High",
+    "severity_reason": "Publication is at least two windows late or no successful publication is visible.",
+    "failure_domain": "Ingestion / source availability"
+  },
+  "signals": [
+    {
+      "evidence_id": "window:1798285795",
+      "observed_at": 1798285795,
+      "window_start": 1798285790,
+      "orders": 0,
+      "failures": 0,
+      "freshness": 5,
+      "complete": true,
+      "telemetry_at": 1798285795,
+      "last_publish": 1798285790,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": false,
+      "score": 0.732144262869339,
+      "threshold": 0.732144262869339
+    },
+    {
+      "evidence_id": "window:1798285800",
+      "observed_at": 1798285800,
+      "window_start": 1798285795,
+      "orders": 0,
+      "failures": 0,
+      "freshness": 10,
+      "complete": true,
+      "telemetry_at": 1798285800,
+      "last_publish": 1798285790,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": false,
+      "score": 0.732144262869339,
+      "threshold": 0.732144262869339
+    }
+  ],
+  "checks": [
+    {
+      "at": 1798285800,
+      "observation": "Alert opened after two consecutive outliers",
+      "evidence_ids": []
+    },
+    {
+      "at": 1798285800,
+      "observation": "get_lineage completed \u00b7 1 records",
+      "evidence_ids": [
+        "lineage:orders"
+      ]
+    },
+    {
+      "at": 1798285800,
+      "observation": "get_job_runs completed \u00b7 6 records",
+      "evidence_ids": [
+        "run:1798285800",
+        "run:1798285795",
+        "run:1798285790",
+        "run:1798285785",
+        "run:1798285780",
+        "run:1798285775"
+      ]
+    },
+    {
+      "at": 1798285800,
+      "observation": "get_source_health completed \u00b7 6 records",
+      "evidence_ids": [
+        "source:1798285800",
+        "source:1798285795",
+        "source:1798285790",
+        "source:1798285785",
+        "source:1798285780",
+        "source:1798285775"
+      ]
+    },
+    {
+      "at": 1798285800,
+      "observation": "Diagnosed \u00b7 High evidence strength",
+      "evidence_ids": [
+        "run:1798285800",
+        "run:1798285795",
+        "source:1798285800",
+        "source:1798285795",
+        "source:1798285790",
+        "source:1798285785",
+        "source:1798285780",
+        "source:1798285775"
+      ]
+    },
+    {
+      "at": 1798285800,
+      "observation": "Remediation package prepared for human review",
+      "evidence_ids": []
+    },
+    {
+      "at": 1798285820,
+      "observation": "Recovered after two fresh, healthy windows",
+      "evidence_ids": []
+    }
+  ],
+  "causal_chain": {
+    "proposed_cause": "source_stall",
+    "cause": "source_stall",
+    "what": "The revenue aggregation skipped publication while waiting for input.",
+    "why": "The producer stopped delivering orders and its heartbeat expired.",
+    "criteria": [
+      "A downstream run waited with zero input and skipped publication.",
+      "The producer heartbeat expired in a window with zero arrivals.",
+      "Earlier source counts confirm input fell from positive to zero."
+    ],
+    "confidence": "High",
+    "evidence_ids": [
+      "run:1798285800",
+      "run:1798285795",
+      "source:1798285800",
+      "source:1798285795",
+      "source:1798285790",
+      "source:1798285785",
+      "source:1798285780",
+      "source:1798285775"
+    ],
+    "missing": []
+  },
+  "evidence": [
+    {
+      "evidence_id": "lineage:orders",
+      "pipeline_id": "orders",
+      "dataset_id": "analytics.hourly_revenue",
+      "job_id": "aggregate_revenue",
+      "upstream_dataset": "raw.orders",
+      "source_id": "order_producer",
+      "tool": "get_lineage"
+    },
+    {
+      "evidence_id": "run:1798285775",
+      "observed_at": 1798285775,
+      "started_at": 1798285775,
+      "status": "failed",
+      "input_count": 126,
+      "schema_version": 2,
+      "error_code": "missing_field",
+      "missing_field": "amount_cents",
+      "error_summary": "Aggregation could not read amount_cents",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285780",
+      "observed_at": 1798285780,
+      "started_at": 1798285780,
+      "status": "published",
+      "input_count": 154,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285785",
+      "observed_at": 1798285785,
+      "started_at": 1798285785,
+      "status": "published",
+      "input_count": 16,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285790",
+      "observed_at": 1798285790,
+      "started_at": 1798285790,
+      "status": "published",
+      "input_count": 5,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285795",
+      "observed_at": 1798285795,
+      "started_at": 1798285795,
+      "status": "waiting",
+      "input_count": 0,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285800",
+      "observed_at": 1798285800,
+      "started_at": 1798285800,
+      "status": "waiting",
+      "input_count": 0,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "source:1798285775",
+      "observed_at": 1798285775,
+      "producer_at": 1798285775,
+      "orders": 15,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285780",
+      "observed_at": 1798285780,
+      "producer_at": 1798285780,
+      "orders": 28,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285785",
+      "observed_at": 1798285785,
+      "producer_at": 1798285785,
+      "orders": 16,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285790",
+      "observed_at": 1798285790,
+      "producer_at": 1798285786,
+      "orders": 5,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285795",
+      "observed_at": 1798285795,
+      "producer_at": 1798285786,
+      "orders": 0,
+      "heartbeat_expired": true,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285800",
+      "observed_at": 1798285800,
+      "producer_at": 1798285786,
+      "orders": 0,
+      "heartbeat_expired": true,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    }
+  ],
+  "usage": {
+    "model": "fixture",
+    "tool_calls": 3,
+    "provider_retries": 0,
+    "input_tokens": 0,
+    "output_tokens": 0
+  }
+}

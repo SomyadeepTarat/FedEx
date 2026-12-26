@@ -1,0 +1,86 @@
+{
+  "package_id": "orders-1798285760/remediation-v1",
+  "version": 1,
+  "incident_id": "orders-1798285760",
+  "incident_opened_at": 1798285765,
+  "first_anomalous_window_ended_at": 1798285760,
+  "created_at": 1798285765,
+  "dataset": "analytics.hourly_revenue",
+  "component": "aggregate_revenue",
+  "triage": {
+    "severity": "High",
+    "severity_reason": "Publication is at least two windows late or no successful publication is visible.",
+    "failure_domain": "Schema / data contract"
+  },
+  "diagnosis": {
+    "cause": "schema_mismatch",
+    "summary": "The job still queried amount_cents after the input schema exposed total_cents.",
+    "confidence": "High",
+    "evidence_ids": [
+      "run:1798285760",
+      "schema:2",
+      "window:1798285760"
+    ]
+  },
+  "evidence": [
+    {
+      "evidence_id": "run:1798285760",
+      "observed_at": 1798285760,
+      "started_at": 1798285760,
+      "status": "failed",
+      "input_count": 45,
+      "schema_version": 2,
+      "error_code": "missing_field",
+      "missing_field": "amount_cents",
+      "error_summary": "Aggregation could not read amount_cents",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "schema:2",
+      "observed_at": 1798285756,
+      "version": 2,
+      "amount_field": "total_cents",
+      "field_type": "integer",
+      "dataset_id": "raw.orders",
+      "tool": "get_schema_changes"
+    },
+    {
+      "evidence_id": "window:1798285760",
+      "observed_at": 1798285760,
+      "window_start": 1798285755,
+      "orders": 45,
+      "failures": 1,
+      "freshness": 5,
+      "complete": true,
+      "telemetry_at": 1798285760,
+      "last_publish": 1798285755,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    }
+  ],
+  "title": "Update the revenue aggregation field mapping",
+  "owner": "Revenue aggregation owner",
+  "change": "Confirm the producer contract for total_cents, then propose a reviewed consumer change to read total_cents for the affected schema version. Keep raw.orders unchanged.",
+  "impact": "aggregate_revenue can publish analytics.hourly_revenue again after the mapping is corrected. Hourly revenue consumers may see revised totals for affected hours if pending orders are reconciled.",
+  "risks": [
+    "A field with different currency units or semantics can produce incorrect totals.",
+    "Replaying pending orders may duplicate revenue or omit late arrivals.",
+    "Consumers using an older producer schema may still require the original mapping."
+  ],
+  "validation": [
+    "Verify the field type, currency units and meaning against the producer contract.",
+    "Replay identical synthetic fixtures in isolation. Check counts and sum in cents, including late, duplicate and previously processed orders.",
+    "For a future separately authorized change, require a successful publication, reconciled hourly totals and two consecutive fresh windows."
+  ],
+  "rollback_trigger": "A failed publication, unexpected row counts or any unexplained totals mismatch.",
+  "rollback": "Keep the previous consumer revision and the pre-change checkpoint available. If reverting the mapping would make the new schema unreadable, pause publication. Reconcile any partially published hours and restore a compatible producer/consumer pair before replaying pending rows.",
+  "approval_status": "Awaiting human approval",
+  "review": null,
+  "recovered_at": null,
+  "changes_applied": false
+}

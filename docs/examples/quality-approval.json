@@ -1,0 +1,95 @@
+{
+  "package_id": "orders-1798285825/remediation-v1",
+  "version": 1,
+  "incident_id": "orders-1798285825",
+  "incident_opened_at": 1798285830,
+  "first_anomalous_window_ended_at": 1798285825,
+  "created_at": 1798285830,
+  "dataset": "analytics.hourly_revenue",
+  "component": "aggregate_revenue",
+  "triage": {
+    "severity": "High",
+    "severity_reason": "Publication is at least two windows late or no successful publication is visible.",
+    "failure_domain": "Data quality"
+  },
+  "diagnosis": {
+    "cause": "invalid_order_amounts",
+    "summary": "Negative amounts violated the nonnegative input contract and caused the job to reject the batch.",
+    "confidence": "High",
+    "evidence_ids": [
+      "run:1798285830",
+      "run:1798285825",
+      "quality:1798285830",
+      "quality:1798285825"
+    ]
+  },
+  "evidence": [
+    {
+      "evidence_id": "run:1798285830",
+      "observed_at": 1798285830,
+      "started_at": 1798285830,
+      "status": "failed",
+      "input_count": 73,
+      "schema_version": 3,
+      "error_code": "invalid_amounts",
+      "missing_field": null,
+      "error_summary": "Aggregation rejected invalid order amounts",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285825",
+      "observed_at": 1798285825,
+      "started_at": 1798285825,
+      "status": "failed",
+      "input_count": 33,
+      "schema_version": 3,
+      "error_code": "invalid_amounts",
+      "missing_field": null,
+      "error_summary": "Aggregation rejected invalid order amounts",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "quality:1798285830",
+      "observed_at": 1798285830,
+      "run_id": "run:1798285830",
+      "invalid_count": 9,
+      "check_code": "nonnegative_amount_cents",
+      "dataset_id": "raw.orders",
+      "tool": "get_quality_checks"
+    },
+    {
+      "evidence_id": "quality:1798285825",
+      "observed_at": 1798285825,
+      "run_id": "run:1798285825",
+      "invalid_count": 4,
+      "check_code": "nonnegative_amount_cents",
+      "dataset_id": "raw.orders",
+      "tool": "get_quality_checks"
+    }
+  ],
+  "title": "Investigate and quarantine invalid order amounts",
+  "owner": "Orders data owner",
+  "change": "Verify the sign convention with the producer. Propose isolating the affected records for correction and replay through the existing input-contract checks.",
+  "impact": "Hourly revenue can refresh from validated orders. Quarantined orders may delay or revise affected totals.",
+  "risks": [
+    "Some negative amounts could represent legitimate refunds under a different contract.",
+    "Excluding valid orders would understate revenue. Replaying twice could overstate it."
+  ],
+  "validation": [
+    "Confirm the contract and reconcile accepted and quarantined counts on isolated fixtures.",
+    "Check totals, checkpoint continuity and idempotent replay before proposing a release.",
+    "After a separately authorized change, require a successful publication and two fresh windows."
+  ],
+  "rollback_trigger": "Unexplained changes in counts or revenue, missing refunds, or duplicate delivery.",
+  "rollback": "Pause the proposed replay, retain quarantined inputs and the original checkpoint, and reconcile partial publications before any further release.",
+  "approval_status": "Awaiting human approval",
+  "review": null,
+  "recovered_at": null,
+  "changes_applied": false
+}

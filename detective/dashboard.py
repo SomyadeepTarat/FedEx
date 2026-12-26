@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from detective.config import DATASET, cadence
+from detective.reporting import approval_markdown, incident_trace
 from detective.store import Store
 from detective.telemetry import observation
 
@@ -68,8 +69,14 @@ def approval_panel(incident, diagnosis):
         st.caption(f'Review recorded {utc(review["reviewed_at"])}')
         st.text(f'Reviewer: {review["reviewer"]}')
         st.text(f'Rationale: {review["rationale"]}')
+        if review["decision"] == "send_back":
+            st.info("The reviewer requested a revised package. This version is closed.")
     elif state == "Awaiting human approval":
-        choices = {"Approve recommendation": "approve", "Reject recommendation": "reject"}
+        choices = {
+            "Approve recommendation": "approve",
+            "Reject recommendation": "reject",
+            "Send back for revision": "send_back",
+        }
         with st.form(f"review-{incident_id}"):
             choice = st.radio("Decision", list(choices), index=None)
             reviewer = st.text_input("Reviewer name", max_chars=80)
@@ -88,6 +95,11 @@ def approval_panel(incident, diagnosis):
         file_name=f"{incident_id}-approval.json", mime="application/json",
         on_click="ignore", key=f"download-{incident_id}",
     )
+    st.download_button(
+        "Download readable approval (Markdown)", approval_markdown(package),
+        file_name=f"{incident_id}-approval.md", mime="text/markdown",
+        on_click="ignore", key=f"readable-{incident_id}",
+    )
 
 
 def incident_details(incident, telemetry):
@@ -101,6 +113,9 @@ def incident_details(incident, telemetry):
     st.write(f'`{decision["score"]:.4f}` anomaly score · `{decision["threshold"]:.4f}` threshold')
     st.write(f'{anchor["orders"]} orders · {anchor["failures"]} failed runs · {anchor["freshness"]}s freshness delay at detection')
     st.write(f'Last successful refresh at detection · {utc(anchor["last_publish"])}')
+    triage = store.incident_triage(incident, result)
+    st.write(f'**Severity {triage["severity"]}** · {triage["failure_domain"]}')
+    st.caption(triage["severity_reason"])
     if incident["recovered"] is not None:
         st.success(f'Recovered · {utc(incident["recovered"])}')
     else:
@@ -138,6 +153,10 @@ def incident_details(incident, telemetry):
             st.write(f'{utc(event["created"])} · {event["note"]}')
             if keys := json.loads(event["evidence"]):
                 st.markdown(" · ".join(evidence_link(incident_id, key) for key in keys[:12]))
+        if result:
+            st.download_button("Download investigation trace (JSON)", json.dumps(incident_trace(store, incident), indent=2),
+                               file_name=f"{incident_id}-trace.json", mime="application/json",
+                               on_click="ignore", key=f"trace-{incident_id}")
     if records:
         with st.expander(f"Evidence records ({len(records)})"):
             for key, row in records.items():

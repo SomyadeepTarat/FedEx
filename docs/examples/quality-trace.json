@@ -1,0 +1,244 @@
+{
+  "incident_id": "orders-1798285825",
+  "dataset": "analytics.hourly_revenue",
+  "status": "Diagnosed",
+  "opened_at": 1798285830,
+  "recovered_at": 1798285850,
+  "triage": {
+    "severity": "High",
+    "severity_reason": "Publication is at least two windows late or no successful publication is visible.",
+    "failure_domain": "Data quality"
+  },
+  "signals": [
+    {
+      "evidence_id": "window:1798285825",
+      "observed_at": 1798285825,
+      "window_start": 1798285820,
+      "orders": 33,
+      "failures": 1,
+      "freshness": 5,
+      "complete": true,
+      "telemetry_at": 1798285825,
+      "last_publish": 1798285820,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "score": 1.0,
+      "threshold": 0.732144262869339
+    },
+    {
+      "evidence_id": "window:1798285830",
+      "observed_at": 1798285830,
+      "window_start": 1798285825,
+      "orders": 40,
+      "failures": 1,
+      "freshness": 10,
+      "complete": true,
+      "telemetry_at": 1798285830,
+      "last_publish": 1798285820,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "score": 1.0,
+      "threshold": 0.732144262869339
+    }
+  ],
+  "checks": [
+    {
+      "at": 1798285830,
+      "observation": "Alert opened after two consecutive outliers",
+      "evidence_ids": []
+    },
+    {
+      "at": 1798285830,
+      "observation": "get_lineage completed \u00b7 1 records",
+      "evidence_ids": [
+        "lineage:orders"
+      ]
+    },
+    {
+      "at": 1798285830,
+      "observation": "get_job_runs completed \u00b7 6 records",
+      "evidence_ids": [
+        "run:1798285830",
+        "run:1798285825",
+        "run:1798285820",
+        "run:1798285815",
+        "run:1798285810",
+        "run:1798285805"
+      ]
+    },
+    {
+      "at": 1798285830,
+      "observation": "get_quality_checks completed \u00b7 2 records",
+      "evidence_ids": [
+        "quality:1798285830",
+        "quality:1798285825"
+      ]
+    },
+    {
+      "at": 1798285830,
+      "observation": "Diagnosed \u00b7 High evidence strength",
+      "evidence_ids": [
+        "run:1798285830",
+        "run:1798285825",
+        "quality:1798285830",
+        "quality:1798285825"
+      ]
+    },
+    {
+      "at": 1798285830,
+      "observation": "Remediation package prepared for human review",
+      "evidence_ids": []
+    },
+    {
+      "at": 1798285850,
+      "observation": "Recovered after two fresh, healthy windows",
+      "evidence_ids": []
+    }
+  ],
+  "causal_chain": {
+    "proposed_cause": "invalid_order_amounts",
+    "cause": "invalid_order_amounts",
+    "what": "The revenue job rejected a batch and skipped publication.",
+    "why": "Negative amounts violated the nonnegative input contract and caused the job to reject the batch.",
+    "criteria": [
+      "The aggregation reported that it rejected invalid order amounts.",
+      "A same-run quality check counted order amounts below zero in the input batch."
+    ],
+    "confidence": "High",
+    "evidence_ids": [
+      "run:1798285830",
+      "run:1798285825",
+      "quality:1798285830",
+      "quality:1798285825"
+    ],
+    "missing": []
+  },
+  "evidence": [
+    {
+      "evidence_id": "lineage:orders",
+      "pipeline_id": "orders",
+      "dataset_id": "analytics.hourly_revenue",
+      "job_id": "aggregate_revenue",
+      "upstream_dataset": "raw.orders",
+      "source_id": "order_producer",
+      "tool": "get_lineage"
+    },
+    {
+      "evidence_id": "quality:1798285825",
+      "observed_at": 1798285825,
+      "run_id": "run:1798285825",
+      "invalid_count": 4,
+      "check_code": "nonnegative_amount_cents",
+      "dataset_id": "raw.orders",
+      "tool": "get_quality_checks"
+    },
+    {
+      "evidence_id": "quality:1798285830",
+      "observed_at": 1798285830,
+      "run_id": "run:1798285830",
+      "invalid_count": 9,
+      "check_code": "nonnegative_amount_cents",
+      "dataset_id": "raw.orders",
+      "tool": "get_quality_checks"
+    },
+    {
+      "evidence_id": "run:1798285805",
+      "observed_at": 1798285805,
+      "started_at": 1798285805,
+      "status": "waiting",
+      "input_count": 0,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285810",
+      "observed_at": 1798285810,
+      "started_at": 1798285810,
+      "status": "waiting",
+      "input_count": 0,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285815",
+      "observed_at": 1798285815,
+      "started_at": 1798285815,
+      "status": "published",
+      "input_count": 18,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285820",
+      "observed_at": 1798285820,
+      "started_at": 1798285820,
+      "status": "published",
+      "input_count": 33,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285825",
+      "observed_at": 1798285825,
+      "started_at": 1798285825,
+      "status": "failed",
+      "input_count": 33,
+      "schema_version": 3,
+      "error_code": "invalid_amounts",
+      "missing_field": null,
+      "error_summary": "Aggregation rejected invalid order amounts",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285830",
+      "observed_at": 1798285830,
+      "started_at": 1798285830,
+      "status": "failed",
+      "input_count": 73,
+      "schema_version": 3,
+      "error_code": "invalid_amounts",
+      "missing_field": null,
+      "error_summary": "Aggregation rejected invalid order amounts",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    }
+  ],
+  "usage": {
+    "model": "fixture",
+    "tool_calls": 3,
+    "provider_retries": 0,
+    "input_tokens": 0,
+    "output_tokens": 0
+  }
+}

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from detective.remediation import build_package
+from detective.triage import classify
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -38,7 +39,7 @@ CREATE TABLE IF NOT EXISTS approval_packages (
 );
 CREATE TABLE IF NOT EXISTS approval_reviews (
     incident TEXT PRIMARY KEY REFERENCES approval_packages(incident),
-    decision TEXT NOT NULL CHECK (decision IN ('approve', 'reject')),
+    decision TEXT NOT NULL CHECK (decision IN ('approve', 'reject', 'send_back')),
     reviewer TEXT NOT NULL,
     rationale TEXT NOT NULL,
     reviewed_at INTEGER NOT NULL
@@ -66,6 +67,15 @@ class Store:
         with self.connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
+            conn.execute("BEGIN IMMEDIATE")
+            review_schema = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='approval_reviews'"
+            ).fetchone()["sql"]
+            if "'send_back'" not in review_schema:
+                conn.execute("ALTER TABLE approval_reviews RENAME TO previous_approval_reviews")
+                conn.execute(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS approval_reviews"):])
+                conn.execute("INSERT INTO approval_reviews SELECT * FROM previous_approval_reviews")
+                conn.execute("DROP TABLE previous_approval_reviews")
 
     def set_metadata(self, key: str, value):
         with self.connect() as conn:
@@ -87,6 +97,17 @@ class Store:
     def evidence(self, incident: str) -> dict:
         rows = self.query("SELECT id,record FROM evidence WHERE incident=?", (incident,))
         return {row["id"]: json.loads(row["record"]) for row in rows}
+
+    def incident_signal(self, incident) -> list[dict]:
+        rows = self.query("SELECT * FROM decisions WHERE end_at IN (?,?) ORDER BY end_at",
+                          (incident["anchor"], incident["confirmed"]))
+        return [{**json.loads(row["window_json"]), "score": row["score"], "threshold": row["threshold"]}
+                for row in rows]
+
+    def incident_triage(self, incident, diagnosis) -> dict:
+        if diagnosis and "triage" in diagnosis:
+            return diagnosis["triage"]
+        return classify(self.incident_signal(incident), diagnosis["cause"] if diagnosis else "unknown")
 
     def record_check(self, incident: str, created: int, note: str, records: list[dict]):
         with self.connect() as conn:
@@ -126,7 +147,7 @@ class Store:
             return None
         row = rows[0]
         decision = row["decision"]
-        state = {"approve": "Approved", "reject": "Rejected"}.get(decision)
+        state = {"approve": "Approved", "reject": "Rejected", "send_back": "Sent back for revision"}.get(decision)
         if not state:
             state = "Closed after recovery" if row["recovered"] is not None else "Awaiting human approval"
         review = {key: row[key] for key in ("decision", "reviewer", "rationale", "reviewed_at")} if decision else None
@@ -138,7 +159,7 @@ class Store:
     def record_review(self, incident_id: str, decision: str, reviewer: str, rationale: str, now: int) -> bool:
         """Save a human's decision for an active package. First recorded decision wins."""
         reviewer, rationale = reviewer.strip(), rationale.strip()
-        if decision not in ("approve", "reject") or not 1 <= len(reviewer) <= 80 or not 1 <= len(rationale) <= 500:
+        if decision not in ("approve", "reject", "send_back") or not 1 <= len(reviewer) <= 80 or not 1 <= len(rationale) <= 500:
             raise ValueError("Choose a decision and enter a reviewer name (1–80) and rationale (1–500).")
         with self.connect() as conn:
             added = conn.execute(

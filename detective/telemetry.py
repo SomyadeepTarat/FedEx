@@ -30,6 +30,9 @@ TOOLS = {
     "get_source_health": Tool("source_id", SOURCE, "Inspect producer heartbeat expiry and historical input counts.",
                               """SELECT * FROM telemetry.source_health WHERE source_id = %s
                                  AND observed_at BETWEEN %s AND %s ORDER BY observed_at DESC LIMIT 12"""),
+    "get_quality_checks": Tool("dataset_id", UPSTREAM, "Inspect aggregate data-quality check results and their run IDs.",
+                               """SELECT * FROM telemetry.quality_checks WHERE dataset_id = %s
+                                  AND observed_at BETWEEN %s AND %s ORDER BY observed_at DESC LIMIT 12"""),
 }
 
 
@@ -125,4 +128,6 @@ def observation(row: dict) -> str:
         case "get_source_health":
             heartbeat = "expired" if row["heartbeat_expired"] else "current"
             return f'Producer heartbeat {heartbeat}. {row["orders"]} orders arrived in this window.'
+        case "get_quality_checks":
+            return f'{row["invalid_count"]} pending orders failed the nonnegative amount check during {row["run_id"]}.'
     raise ValueError("Unknown evidence type")

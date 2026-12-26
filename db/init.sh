@@ -32,7 +32,7 @@ CREATE TABLE analytics.hourly_revenue (
 );
 CREATE TABLE platform.state (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
-    fault text NOT NULL DEFAULT 'healthy' CHECK (fault IN ('healthy','schema','stall','missing')),
+    fault text NOT NULL DEFAULT 'healthy' CHECK (fault IN ('healthy','schema','stall','missing','quality')),
     schema_version integer NOT NULL DEFAULT 1,
     producer_at bigint,
     telemetry_at bigint,
@@ -53,7 +53,13 @@ CREATE TABLE platform.runs (
     status text NOT NULL CHECK (status IN ('published','failed','waiting')),
     input_count integer NOT NULL,
     schema_version integer NOT NULL,
-    error_code text CHECK (error_code = 'missing_field')
+    error_code text CHECK (error_code IN ('missing_field','invalid_amounts'))
+);
+CREATE TABLE platform.quality_checks (
+    evidence_id text PRIMARY KEY,
+    observed_at bigint NOT NULL,
+    run_id text NOT NULL REFERENCES platform.runs(evidence_id),
+    invalid_count integer NOT NULL CHECK (invalid_count > 0)
 );
 CREATE TABLE platform.schemas (
     evidence_id text PRIMARY KEY,
@@ -90,10 +96,16 @@ FROM platform.windows;
 CREATE VIEW telemetry.job_runs AS
 SELECT evidence_id, observed_at, started_at, status, input_count, schema_version, error_code,
        CASE WHEN error_code = 'missing_field' THEN 'amount_cents' END AS missing_field,
-       CASE WHEN error_code = 'missing_field' THEN 'Aggregation could not read amount_cents' END AS error_summary,
+       CASE error_code WHEN 'missing_field' THEN 'Aggregation could not read amount_cents'
+                       WHEN 'invalid_amounts' THEN 'Aggregation rejected invalid order amounts' END AS error_summary,
        'aggregate_revenue'::text AS job_id, 'analytics.hourly_revenue'::text AS dataset_id,
        'raw.orders'::text AS upstream_dataset
 FROM platform.runs;
+
+CREATE VIEW telemetry.quality_checks AS
+SELECT evidence_id, observed_at, run_id, invalid_count, 'nonnegative_amount_cents'::text AS check_code,
+       'raw.orders'::text AS dataset_id
+FROM platform.quality_checks;
 
 CREATE VIEW telemetry.schema_changes AS
 SELECT evidence_id, observed_at, version, amount_field, 'integer'::text AS field_type,
@@ -108,5 +120,5 @@ FROM platform.windows WHERE complete;
 
 GRANT USAGE ON SCHEMA telemetry TO telemetry_reader;
 GRANT SELECT ON telemetry.lineage, telemetry.metric_windows, telemetry.job_runs,
-  telemetry.schema_changes, telemetry.source_health TO telemetry_reader;
+  telemetry.schema_changes, telemetry.source_health, telemetry.quality_checks TO telemetry_reader;
 SQL

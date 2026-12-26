@@ -5,12 +5,15 @@ import subprocess
 import time
 from pathlib import Path
 
+from detective.reporting import write_examples
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", help="Name of a running, disposable Compose project")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--artifacts", type=Path, help="Write approval packages and investigation audit traces")
     args = parser.parse_args()
 
     def compose(*values: str) -> str:
@@ -31,6 +34,16 @@ print(json.dumps({
 }))
 """
         return json.loads(compose("exec", "-T", "worker", "python", "-c", code))
+
+    def trace(incident_id):
+        code = """import json, sys
+from detective.reporting import incident_trace
+from detective.store import Store
+store = Store()
+row = store.query("SELECT * FROM incidents WHERE id=?", (sys.argv[1],))[0]
+print(json.dumps(incident_trace(store, row)))
+"""
+        return json.loads(compose("exec", "-T", "worker", "python", "-c", code, incident_id))
 
     def wait_for(predicate, description, timeout=45):
         deadline = time.monotonic() + timeout
@@ -65,7 +78,8 @@ print(json.dumps({
             raise SystemExit("Rehearsal uses the five-second demo cadence.")
         previous_ids = {row["id"] for row in baseline["incidents"]}
         for attempt in range(1, args.repeat + 1):
-            for mode, cause in (("schema", "schema_mismatch"), ("stall", "source_stall")):
+            for mode, cause in (("schema", "schema_mismatch"), ("stall", "source_stall"),
+                                ("quality", "invalid_order_amounts")):
                 print(f"Rehearsal {attempt}, triggering {mode}", flush=True)
                 fault(mode)
 
@@ -87,7 +101,7 @@ print(json.dumps({
                 after = [json.loads(row["window_json"]) for row in current["decisions"]
                          if observed["anchor"] - 2 * window <= row["end_at"] <= observed["confirmed"]]
                 onset = min(row["observed_at"] for row in after
-                            if (row["failures"] > 0 if mode == "schema" else not row["producer_healthy"]))
+                            if (not row["producer_healthy"] if mode == "stall" else row["failures"] > 0))
                 delay = 1 + (observed["confirmed"] - onset) // window
                 assert delay <= 3
                 previous_ids.add(observed["id"])
@@ -108,6 +122,8 @@ print(json.dumps({
                 restored = next(row for row in latest["incidents"] if row["id"] == observed["id"])
                 closed = latest["packages"][observed["id"]]
                 assert closed["approval_status"] == "Closed after recovery" and closed["review"] is None
+                if args.artifacts and attempt == 1:
+                    write_examples(args.artifacts, mode, package, trace(observed["id"]))
                 results.append(dict(rehearsal=attempt, scenario=mode, incident=observed["id"], cause=cause,
                                     confidence=outcome["confidence"], completed_windows_to_alert=delay,
                                     investigation_seconds=outcome["duration_seconds"], tool_calls=observed["calls"],

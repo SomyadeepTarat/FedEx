@@ -1,0 +1,136 @@
+{
+  "package_id": "orders-1798285795/remediation-v1",
+  "version": 1,
+  "incident_id": "orders-1798285795",
+  "incident_opened_at": 1798285800,
+  "first_anomalous_window_ended_at": 1798285795,
+  "created_at": 1798285800,
+  "dataset": "analytics.hourly_revenue",
+  "component": "order_producer",
+  "triage": {
+    "severity": "High",
+    "severity_reason": "Publication is at least two windows late or no successful publication is visible.",
+    "failure_domain": "Ingestion / source availability"
+  },
+  "diagnosis": {
+    "cause": "source_stall",
+    "summary": "The producer stopped delivering orders and its heartbeat expired.",
+    "confidence": "High",
+    "evidence_ids": [
+      "run:1798285800",
+      "run:1798285795",
+      "source:1798285800",
+      "source:1798285795",
+      "source:1798285790",
+      "source:1798285785",
+      "source:1798285780",
+      "source:1798285775"
+    ]
+  },
+  "evidence": [
+    {
+      "evidence_id": "run:1798285800",
+      "observed_at": 1798285800,
+      "started_at": 1798285800,
+      "status": "waiting",
+      "input_count": 0,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285795",
+      "observed_at": 1798285795,
+      "started_at": 1798285795,
+      "status": "waiting",
+      "input_count": 0,
+      "schema_version": 3,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "source:1798285800",
+      "observed_at": 1798285800,
+      "producer_at": 1798285786,
+      "orders": 0,
+      "heartbeat_expired": true,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285795",
+      "observed_at": 1798285795,
+      "producer_at": 1798285786,
+      "orders": 0,
+      "heartbeat_expired": true,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285790",
+      "observed_at": 1798285790,
+      "producer_at": 1798285786,
+      "orders": 5,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285785",
+      "observed_at": 1798285785,
+      "producer_at": 1798285785,
+      "orders": 16,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285780",
+      "observed_at": 1798285780,
+      "producer_at": 1798285780,
+      "orders": 28,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    },
+    {
+      "evidence_id": "source:1798285775",
+      "observed_at": 1798285775,
+      "producer_at": 1798285775,
+      "orders": 15,
+      "heartbeat_expired": false,
+      "source_id": "order_producer",
+      "tool": "get_source_health"
+    }
+  ],
+  "title": "Resume order delivery from a verified checkpoint",
+  "owner": "Order producer owner",
+  "change": "Confirm the health of order_producer and its last committed delivery checkpoint. Have the producer owner review a controlled resume through the established runbook.",
+  "impact": "New and buffered orders can reach aggregate_revenue and refresh analytics.hourly_revenue. The backlog may delay consumption or increase downstream load during catch-up.",
+  "risks": [
+    "Resuming from the wrong checkpoint can duplicate orders or leave gaps.",
+    "Starting two producers can duplicate delivery. A burst can overload aggregation.",
+    "A current heartbeat alone does not prove orders are reaching the consumer."
+  ],
+  "validation": [
+    "Check producer health, the last committed checkpoint and downstream capacity before resuming.",
+    "Use isolated replay to verify duplicate handling and checkpoint continuity.",
+    "For a future separately authorized resume, confirm renewed heartbeat, positive arrivals, a successful aggregation, two fresh windows and reconciled counts."
+  ],
+  "rollback_trigger": "Unexpected duplicates, delivery gaps or downstream saturation.",
+  "rollback": "Pause the resumed producer through its runbook and preserve the observed checkpoint and buffered orders. Trace and reconcile any partial delivery before resuming from a verified offset.",
+  "approval_status": "Awaiting human approval",
+  "review": null,
+  "recovered_at": null,
+  "changes_applied": false
+}

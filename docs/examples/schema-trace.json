@@ -1,0 +1,335 @@
+{
+  "incident_id": "orders-1798285760",
+  "dataset": "analytics.hourly_revenue",
+  "status": "Diagnosed",
+  "opened_at": 1798285765,
+  "recovered_at": 1798285785,
+  "triage": {
+    "severity": "High",
+    "severity_reason": "Publication is at least two windows late or no successful publication is visible.",
+    "failure_domain": "Schema / data contract"
+  },
+  "signals": [
+    {
+      "evidence_id": "window:1798285760",
+      "observed_at": 1798285760,
+      "window_start": 1798285755,
+      "orders": 45,
+      "failures": 1,
+      "freshness": 5,
+      "complete": true,
+      "telemetry_at": 1798285760,
+      "last_publish": 1798285755,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "score": 1.0,
+      "threshold": 0.732144262869339
+    },
+    {
+      "evidence_id": "window:1798285765",
+      "observed_at": 1798285765,
+      "window_start": 1798285760,
+      "orders": 27,
+      "failures": 1,
+      "freshness": 10,
+      "complete": true,
+      "telemetry_at": 1798285765,
+      "last_publish": 1798285755,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "score": 1.0,
+      "threshold": 0.732144262869339
+    }
+  ],
+  "checks": [
+    {
+      "at": 1798285765,
+      "observation": "Alert opened after two consecutive outliers",
+      "evidence_ids": []
+    },
+    {
+      "at": 1798285765,
+      "observation": "get_lineage completed \u00b7 1 records",
+      "evidence_ids": [
+        "lineage:orders"
+      ]
+    },
+    {
+      "at": 1798285765,
+      "observation": "get_job_runs completed \u00b7 6 records",
+      "evidence_ids": [
+        "run:1798285765",
+        "run:1798285760",
+        "run:1798285755",
+        "run:1798285750",
+        "run:1798285745",
+        "run:1798285740"
+      ]
+    },
+    {
+      "at": 1798285765,
+      "observation": "get_schema_changes completed \u00b7 1 records",
+      "evidence_ids": [
+        "schema:2"
+      ]
+    },
+    {
+      "at": 1798285765,
+      "observation": "get_metric_windows completed \u00b7 6 records",
+      "evidence_ids": [
+        "window:1798285765",
+        "window:1798285760",
+        "window:1798285755",
+        "window:1798285750",
+        "window:1798285745",
+        "window:1798285740"
+      ]
+    },
+    {
+      "at": 1798285765,
+      "observation": "Diagnosed \u00b7 High evidence strength",
+      "evidence_ids": [
+        "run:1798285760",
+        "schema:2",
+        "window:1798285760"
+      ]
+    },
+    {
+      "at": 1798285765,
+      "observation": "Remediation package prepared for human review",
+      "evidence_ids": []
+    },
+    {
+      "at": 1798285785,
+      "observation": "Recovered after two fresh, healthy windows",
+      "evidence_ids": []
+    }
+  ],
+  "causal_chain": {
+    "proposed_cause": "schema_mismatch",
+    "cause": "schema_mismatch",
+    "what": "The revenue aggregation failed with orders waiting to be processed.",
+    "why": "The job still queried amount_cents after the input schema exposed total_cents.",
+    "criteria": [
+      "Aggregation failed on a structured amount_cents error with pending input.",
+      "An earlier raw.orders transition introduced total_cents in the failing schema version.",
+      "The source continued to deliver orders during the failure."
+    ],
+    "confidence": "High",
+    "evidence_ids": [
+      "run:1798285760",
+      "schema:2",
+      "window:1798285760"
+    ],
+    "missing": []
+  },
+  "evidence": [
+    {
+      "evidence_id": "lineage:orders",
+      "pipeline_id": "orders",
+      "dataset_id": "analytics.hourly_revenue",
+      "job_id": "aggregate_revenue",
+      "upstream_dataset": "raw.orders",
+      "source_id": "order_producer",
+      "tool": "get_lineage"
+    },
+    {
+      "evidence_id": "run:1798285740",
+      "observed_at": 1798285740,
+      "started_at": 1798285740,
+      "status": "published",
+      "input_count": 22,
+      "schema_version": 1,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285745",
+      "observed_at": 1798285745,
+      "started_at": 1798285745,
+      "status": "published",
+      "input_count": 32,
+      "schema_version": 1,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285750",
+      "observed_at": 1798285750,
+      "started_at": 1798285750,
+      "status": "published",
+      "input_count": 44,
+      "schema_version": 1,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285755",
+      "observed_at": 1798285755,
+      "started_at": 1798285755,
+      "status": "published",
+      "input_count": 25,
+      "schema_version": 1,
+      "error_code": null,
+      "missing_field": null,
+      "error_summary": null,
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285760",
+      "observed_at": 1798285760,
+      "started_at": 1798285760,
+      "status": "failed",
+      "input_count": 45,
+      "schema_version": 2,
+      "error_code": "missing_field",
+      "missing_field": "amount_cents",
+      "error_summary": "Aggregation could not read amount_cents",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "run:1798285765",
+      "observed_at": 1798285765,
+      "started_at": 1798285765,
+      "status": "failed",
+      "input_count": 72,
+      "schema_version": 2,
+      "error_code": "missing_field",
+      "missing_field": "amount_cents",
+      "error_summary": "Aggregation could not read amount_cents",
+      "job_id": "aggregate_revenue",
+      "dataset_id": "analytics.hourly_revenue",
+      "upstream_dataset": "raw.orders",
+      "tool": "get_job_runs"
+    },
+    {
+      "evidence_id": "schema:2",
+      "observed_at": 1798285756,
+      "version": 2,
+      "amount_field": "total_cents",
+      "field_type": "integer",
+      "dataset_id": "raw.orders",
+      "tool": "get_schema_changes"
+    },
+    {
+      "evidence_id": "window:1798285740",
+      "observed_at": 1798285740,
+      "window_start": 1798285735,
+      "orders": 22,
+      "failures": 0,
+      "freshness": 0,
+      "complete": true,
+      "telemetry_at": 1798285740,
+      "last_publish": 1798285740,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    },
+    {
+      "evidence_id": "window:1798285745",
+      "observed_at": 1798285745,
+      "window_start": 1798285740,
+      "orders": 32,
+      "failures": 0,
+      "freshness": 0,
+      "complete": true,
+      "telemetry_at": 1798285745,
+      "last_publish": 1798285745,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    },
+    {
+      "evidence_id": "window:1798285750",
+      "observed_at": 1798285750,
+      "window_start": 1798285745,
+      "orders": 44,
+      "failures": 0,
+      "freshness": 0,
+      "complete": true,
+      "telemetry_at": 1798285750,
+      "last_publish": 1798285750,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    },
+    {
+      "evidence_id": "window:1798285755",
+      "observed_at": 1798285755,
+      "window_start": 1798285750,
+      "orders": 25,
+      "failures": 0,
+      "freshness": 0,
+      "complete": true,
+      "telemetry_at": 1798285755,
+      "last_publish": 1798285755,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    },
+    {
+      "evidence_id": "window:1798285760",
+      "observed_at": 1798285760,
+      "window_start": 1798285755,
+      "orders": 45,
+      "failures": 1,
+      "freshness": 5,
+      "complete": true,
+      "telemetry_at": 1798285760,
+      "last_publish": 1798285755,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    },
+    {
+      "evidence_id": "window:1798285765",
+      "observed_at": 1798285765,
+      "window_start": 1798285760,
+      "orders": 27,
+      "failures": 1,
+      "freshness": 10,
+      "complete": true,
+      "telemetry_at": 1798285765,
+      "last_publish": 1798285755,
+      "pipeline_id": "orders",
+      "source_id": "order_producer",
+      "producer_healthy": true,
+      "tool": "get_metric_windows"
+    }
+  ],
+  "usage": {
+    "model": "fixture",
+    "tool_calls": 4,
+    "provider_retries": 0,
+    "input_tokens": 0,
+    "output_tokens": 0
+  }
+}

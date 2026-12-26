@@ -17,6 +17,8 @@ log = logging.getLogger(__name__)
 def set_fault(conn, mode: str, now: int) -> None:
     with conn.transaction():
         state = conn.execute("SELECT * FROM platform.state FOR UPDATE").fetchone()
+        if state["fault"] == "quality" and mode not in ("quality", "healthy"):
+            raise ValueError("Reset the quality scenario with healthy before selecting another fault.")
         old_renamed = state["fault"] in ("schema", "missing")
         renamed = mode in ("schema", "missing")
         if old_renamed != renamed:
@@ -30,6 +32,9 @@ def set_fault(conn, mode: str, now: int) -> None:
                 (f"schema:{version}", now, version, "total_cents" if renamed else "amount_cents", mode != "missing"),
             )
             conn.execute("UPDATE platform.state SET schema_version=%s", (version,))
+        if state["fault"] == "quality" and mode == "healthy":
+            # Reset only the simulated invalid inputs; the investigation role cannot touch this table.
+            conn.execute("DELETE FROM raw.orders WHERE id > %s AND amount_cents < 0", (state["last_order_id"],))
         conn.execute("UPDATE platform.state SET fault=%s", (mode,))
 
 
@@ -37,31 +42,45 @@ def aggregate(conn, state: dict, now: int) -> int | None:
     since = state["last_order_id"]
     count = conn.execute("SELECT count(*) AS n FROM raw.orders WHERE id > %s", (since,)).fetchone()["n"]
     status, error, published = "waiting", None, state["last_publish"]
+    invalid = 0
     if count:
         try:
             with conn.transaction():
-                conn.execute(
-                    """INSERT INTO analytics.hourly_revenue
-                       SELECT created_at / 3600 * 3600, sum(amount_cents), count(*)
-                       FROM raw.orders WHERE id > %s GROUP BY 1
-                       ON CONFLICT (hour_start) DO UPDATE SET
-                       total_cents = hourly_revenue.total_cents + excluded.total_cents,
-                       order_count = hourly_revenue.order_count + excluded.order_count""",
-                    (since,),
-                )
-                conn.execute(
-                    "UPDATE platform.state SET last_order_id=(SELECT max(id) FROM raw.orders), last_publish=%s",
-                    (now,),
-                )
+                invalid = conn.execute(
+                    "SELECT count(*) AS n FROM raw.orders WHERE id > %s AND amount_cents < 0", (since,),
+                ).fetchone()["n"]
+                if not invalid:
+                    publish_revenue(conn, since, now)
         except psycopg.errors.UndefinedColumn:
             status, error = "failed", "missing_field"
         else:
-            status, published = "published", now
+            if invalid:
+                status, error = "failed", "invalid_amounts"
+            else:
+                status, published = "published", now
     conn.execute(
         "INSERT INTO platform.runs VALUES (%s, %s, %s, %s, %s, %s, %s)",
         (f"run:{now}", now, now, status, count, state["schema_version"], error),
     )
+    if invalid:
+        conn.execute("INSERT INTO platform.quality_checks VALUES (%s,%s,%s,%s)",
+                     (f"quality:{now}", now, f"run:{now}", invalid))
     return published
+
+
+def publish_revenue(conn, since: int, now: int):
+    conn.execute(
+        """INSERT INTO analytics.hourly_revenue
+           SELECT created_at / 3600 * 3600, sum(amount_cents), count(*)
+           FROM raw.orders WHERE id > %s GROUP BY 1
+           ON CONFLICT (hour_start) DO UPDATE SET
+           total_cents = hourly_revenue.total_cents + excluded.total_cents,
+           order_count = hourly_revenue.order_count + excluded.order_count""",
+        (since,),
+    )
+    conn.execute(
+        "UPDATE platform.state SET last_order_id=(SELECT max(id) FROM raw.orders), last_publish=%s", (now,),
+    )
 
 
 def tick(conn, now: int, window: int, job: int, seed: int) -> None:
@@ -94,7 +113,10 @@ def tick(conn, now: int, window: int, job: int, seed: int) -> None:
         amounts = random.Random(f"{seed}:{now}:amount")
         if count:
             with conn.cursor() as cursor:
-                cursor.executemany(field_query, [(now, amounts.randint(100, 25_000)) for _ in range(count)])
+                values = [(now, amounts.randint(100, 25_000)) for _ in range(count)]
+                if state["fault"] == "quality":
+                    values[0] = (now, -values[0][1])
+                cursor.executemany(field_query, values)
         published = aggregate(conn, state, now) if now % job == 0 else state["last_publish"]
         conn.execute("INSERT INTO platform.ticks VALUES (%s,%s,%s,%s)", (now, count, source_at, published))
         conn.execute("UPDATE platform.state SET producer_at=%s, telemetry_at=%s", (source_at, now))
@@ -133,7 +155,7 @@ def finalize_window(conn, end: int, window: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("fault", nargs="?", choices=("healthy", "schema", "stall", "missing"))
+    parser.add_argument("fault", nargs="?", choices=("healthy", "schema", "stall", "missing", "quality"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     window, job = cadence()
