@@ -1,8 +1,8 @@
 # Pipeline Detective
 
-Pipeline Detective alerts an on-call data engineer when the hourly revenue dataset stops refreshing. It inspects pipeline telemetry, links the records behind its diagnosis, and proposes an action the engineer can verify. The demo runs a live synthetic order pipeline and shows how the same stale dataset can come from a schema mismatch or a stalled producer.
+Pipeline Detective alerts an on-call data engineer when the hourly revenue dataset stops refreshing. Level 01 detects the anomaly and links the records behind its diagnosis. Level 02 prepares a remediation recommendation and stops at a human approval gate. The live synthetic pipeline shows how a schema mismatch and a stalled producer can make the same dataset go stale.
 
-[Product requirements](Pipeline-Detective-PRD.md) · [Judge walkthrough](docs/demo.md) · [Evaluation results](docs/results.md) · [Presentation](docs/Pipeline-Detective.pptx)
+[Level 01 requirements](Pipeline-Detective-PRD.md) · [Live judge walkthrough](docs/demo.md) · [Evaluation results](docs/results.md) · [Level 01 presentation](docs/Pipeline-Detective.pptx)
 
 ## Run the demo
 
@@ -26,6 +26,12 @@ Run these commands in a separate terminal.
 | `docker compose down` | Stops the services and preserves both data volumes. |
 
 The simulator reset for the schema scenario restores the synthetic producer's original field so the demo can recover. The recommended operator action is to verify the replacement field and update the consumer mapping.
+
+### Review a remediation package
+
+Open a High-confidence incident and scroll to **Remediation approval**. Review the proposed change, owner, impact, risks, validation steps, rollback trigger and rollback plan. **Download approval package (JSON)** exports the proposal and its cited telemetry snapshots.
+
+The investigator stops at **Awaiting human approval**. A human can record an approval or rejection of the recommendation with their name and rationale. The first recorded decision wins and appears in the incident timeline. It changes only SQLite review metadata. The local demo uses a self-reported reviewer name. If the incident recovers before review, the package remains downloadable and closes to new decisions. Medium and Inconclusive diagnoses show the outstanding evidence checks. Previously completed Level 01 incidents remain available as history.
 
 ### Model-backed diagnosis
 
@@ -54,10 +60,13 @@ flowchart LR
     T -->|"Five bounded read tools"| I["Investigation worker"]
     D --> S["SQLite incidents and decisions"]
     I --> S
+    I -->|"Versioned remediation proposal"| P2["SQLite approval package"]
     S --> U["Streamlit dashboard"]
+    P2 --> U
+    U -->|"Human decision only"| R["SQLite review receipt"]
 ```
 
-- The simulator owns the platform schemas and credentials. The worker receives a different PostgreSQL login with SELECT on five curated views, no role memberships, read-only transactions, and short statement timeouts. The dashboard receives only SQLite access. Its acknowledgement changes the incident record.
+- The simulator owns the platform schemas and credentials. The worker receives a different PostgreSQL login with SELECT on five curated views, no role memberships, read-only transactions, and short statement timeouts. The dashboard receives only SQLite access for the incident view, acknowledgements and human review receipts.
 - An Isolation Forest scores finalized windows using order count, failed run count, and freshness. A failure count beyond the healthy training range triggers an explicit guard. Detection opens one incident on two consecutive outliers, and missing or incomplete windows break the streak. Two complete normal windows with restored source activity and freshness record recovery.
 - The investigator can call only the five scoped tools. It shares a six-call, 30-second budget across any restart and permits one transient provider retry. SQLite stores completed checks and evidence snapshots. Citation validation and confidence rules run in application code.
 - A direct failure plus a matching independent record can earn High confidence. Medium indicates partial corroboration. Low remains Inconclusive. Recovery is recorded separately from the diagnosis.
@@ -80,7 +89,7 @@ docker compose exec -T worker python -m detective.replay
 
 For local development without PostgreSQL, install `requirements.txt` into a Python 3.11 or 3.12 virtual environment and run `python -m pytest -q`. Runtime PostgreSQL permission checks are enabled only for a disposable platform via `RUN_PG_TESTS=1`.
 
-To reproduce the automated live rehearsals, use an explicitly named disposable project. This command injects and resets synthetic faults, restarts that project's worker during the first schema incident, and checks observed recovery.
+To reproduce the automated live rehearsals, use an explicitly named disposable project. The rehearsal injects synthetic faults, checks that the packages stop at the gate, and confirms continued staleness while they are pending. The harness resets the simulator between scenarios and restarts the worker during the first schema incident.
 
 ```sh
 INVESTIGATOR_MODE=fixture docker compose -p pipeline-detective-demo up -d --build

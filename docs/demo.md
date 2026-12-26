@@ -1,17 +1,59 @@
-# Judge walkthrough
+# Live judge walkthrough
 
-1. Start the project using the [README](../README.md#run-the-demo). Show the last publication and the source orders and freshness charts. Point out the five-second demo cadence.
-2. Run the schema fault command in the simulator terminal. Watch the incident list for a single alert. Open it and show the opening time, score, threshold, and first anomalous window.
-3. Open the failed run, schema event, and source-window links. Explain that the job still read `amount_cents` while `raw.orders` exposed `total_cents`. The suggested action verifies the field's meaning and units before changing the mapping and reconciling totals.
-4. Reset the simulator and wait for the UI to record **Recovered**. Inject the source stall. This time the producer heartbeat expires, orders drop to zero and the downstream run skips publication. Follow those records and show the different operator action.
-5. Run the permission tests from the README. The runtime role can read a telemetry view. PostgreSQL rejects reads of raw rows and all tested writes, even with a read-write transaction.
-6. Show the [measured results](results.md). If the schedule permits, run the offline mapping replay. The original field lookup fails and the revised mapping totals 6,588 cents from the same input.
+## Start the demo
 
-Keep fixture mode available if the provider cannot be reached. The [rehearsal record](rehearsals.json) includes the incident IDs and citation IDs for both runs.
+From the repository root, start a dedicated local Compose project. Fixture mode uses live telemetry and the same evidence checks as the model-backed workflow. It runs without a provider key.
+
+```sh
+INVESTIGATOR_MODE=fixture docker compose -p pipeline-detective-level2 up -d --build
+```
+
+Open [the dashboard](http://127.0.0.1:8501) and wait for a fresh publication and two healthy windows. Use a separate presenter terminal for simulator commands.
+
+## 1. Detect and diagnose the schema rename
+
+```sh
+docker compose -p pipeline-detective-level2 exec simulator python -m detective.simulator schema
+```
+
+Open the single alert. Show the anomaly score, the first flagged window, and the failed job run. Follow the schema citation to see `total_cents` in the matching version, then show that orders kept arriving.
+
+## 2. Review the schema recommendation
+
+Open **Remediation approval** and show **Awaiting human approval**. The analyst can download the exact proposal and its cited telemetry. Walk through the currency-unit risk, the risk of duplicate revenue during replay, and the validation and rollback criteria. Wait for another completed window and point out the increasing freshness delay while the package is pending.
+
+A judge can choose **Approve recommendation** or **Reject recommendation**, enter a reviewer name and rationale, and record the decision. The decision creates a review receipt. Give the next completed window time to arrive and verify that the fault is still present. The demo stops the agent at the human gate and applies no remediation.
+
+## 3. Demonstrate the same symptom from a source stall
+
+Reset the simulator from the presenter terminal and wait for **Recovered**. This is a separate demo control. If the previous package had no review, it now reads **Closed after recovery**.
+
+```sh
+docker compose -p pipeline-detective-level2 exec simulator python -m detective.simulator healthy
+```
+
+Trigger the second fault.
+
+```sh
+docker compose -p pipeline-detective-level2 exec simulator python -m detective.simulator stall
+```
+
+Show the same stale dataset. This time cite the waiting run, expired heartbeat and falling order counts. Open the new approval package and compare the proposed checkpoint verification, backlog risks and conditions for pausing delivery. Leave the gate pending.
+
+## 4. Show the safety boundary
+
+- Run the runtime permission tests. The worker can read curated telemetry and PostgreSQL rejects platform writes.
+- For a missing-evidence demonstration, reset separately, wait for recovery, and trigger `missing` instead of `stall`. The app shows the open schema check and blocks review.
+- The optional [offline schema replay](../README.md#verify) runs on synthetic fixtures. It demonstrates a field mapping check independently of the live simulator.
+
+```sh
+docker compose -p pipeline-detective-level2 exec -T -e RUN_PG_TESTS=1 worker python -m pytest -q
+```
+
+See the [measured detector results](results.md) and the [Level 02 rehearsal record with both approval packages](level2-rehearsal.json).
 
 ## Submission checklist
 
-- Publish the reviewed repository and upload the [PowerPoint](Pipeline-Detective.pptx) to the organizer-approved presentation destination.
-- Verify both links with judge-equivalent access.
-- Confirm the rules for synthetic workloads, local hosting, presentation format, and link visibility.
-- Run the model-backed evidence evaluation with the chosen provider and model before claiming model accuracy.
+- Provide the reviewed repository, judge walkthrough and both generated approval packages.
+- Verify repository and presentation links with judge-equivalent access after publication.
+- Run model-backed evidence evaluation with the selected provider and model before claiming model accuracy.

@@ -1,4 +1,4 @@
-"""Streamlit dashboard. Its only mutation is acknowledgement in SQLite."""
+"""Streamlit dashboard for incident evidence and human review in SQLite."""
 import json
 import time
 from datetime import datetime, timezone
@@ -36,6 +36,60 @@ def evidence_link(incident_id, key):
     return f"[`{key}`](?{urlencode({'incident': incident_id, 'record': key})})"
 
 
+def approval_panel(incident, diagnosis):
+    incident_id = incident["id"]
+    package = store.approval_package(incident_id)
+    st.markdown("#### Remediation approval")
+    if not package:
+        if diagnosis["confidence"] == "High":
+            st.info("This incident predates remediation packages.")
+        else:
+            st.info("Review blocked until the diagnosis has high-confidence evidence. See the open checks above.")
+        st.write(diagnosis["action"])
+        st.write(f'**Verify recovery** · {diagnosis["verify"]}')
+        return
+
+    state = package["approval_status"]
+    st.write(f"**{state}**")
+    st.caption(f'Package {package["package_id"]} · Prepared {utc(package["created_at"])}')
+    st.markdown(f'**{package["title"]}**')
+    st.write(package["change"])
+    st.caption(f'Suggested owner · {package["owner"]}')
+    st.markdown("**Expected impact**")
+    st.write(package["impact"])
+    for label, key in (("Risks", "risks"), ("Validation approach", "validation")):
+        st.markdown(f"**{label}**\n\n" + "\n".join(f"- {item}" for item in package[key]))
+    st.markdown("**Rollback considerations**")
+    st.write(f'**Trigger** · {package["rollback_trigger"]}')
+    st.write(package["rollback"])
+    st.caption("Review records the decision only. No remediation is applied.")
+
+    if review := package["review"]:
+        st.caption(f'Review recorded {utc(review["reviewed_at"])}')
+        st.text(f'Reviewer: {review["reviewer"]}')
+        st.text(f'Rationale: {review["rationale"]}')
+    elif state == "Awaiting human approval":
+        choices = {"Approve recommendation": "approve", "Reject recommendation": "reject"}
+        with st.form(f"review-{incident_id}"):
+            choice = st.radio("Decision", list(choices), index=None)
+            reviewer = st.text_input("Reviewer name", max_chars=80)
+            rationale = st.text_area("Decision rationale", max_chars=500)
+            submitted = st.form_submit_button("Record human decision")
+        if submitted:
+            try:
+                if store.record_review(incident_id, choices.get(choice), reviewer, rationale, int(time.time())):
+                    st.rerun()
+                st.warning("Review closed. Reload the package to see its latest status.")
+            except ValueError as error:
+                st.warning(str(error))
+
+    st.download_button(
+        "Download approval package (JSON)", json.dumps(package, indent=2),
+        file_name=f"{incident_id}-approval.json", mime="application/json",
+        on_click="ignore", key=f"download-{incident_id}",
+    )
+
+
 def incident_details(incident, telemetry):
     incident_id = incident["id"]
     result = json.loads(incident["result"]) if incident["result"] else None
@@ -68,11 +122,9 @@ def incident_details(incident, telemetry):
             st.warning("Open checks\n\n" + "\n".join(f"- {item}" for item in result["missing"]))
         if result["evidence_ids"]:
             st.markdown("**Citations** · " + " · ".join(evidence_link(incident_id, key) for key in result["evidence_ids"]))
-        st.markdown("#### Operator action")
-        st.write(result["action"])
-        st.write(f'**Verify recovery** · {result["verify"]}')
         st.caption(f'{result["model"]} · {result["duration_seconds"]:.2f}s · {incident["calls"]} tool calls · '
                    f'{incident["tokens_input"]} input / {incident["tokens_output"]} output tokens')
+        approval_panel(incident, result)
 
     records = store.evidence(incident_id)
     record_id = st.query_params.get("record")

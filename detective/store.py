@@ -5,6 +5,8 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from detective.remediation import build_package
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS decisions (
@@ -29,6 +31,17 @@ CREATE TABLE IF NOT EXISTS timeline (
 CREATE TABLE IF NOT EXISTS evidence (
     incident TEXT NOT NULL REFERENCES incidents(id), id TEXT NOT NULL, record TEXT NOT NULL,
     PRIMARY KEY(incident, id)
+);
+CREATE TABLE IF NOT EXISTS approval_packages (
+    incident TEXT PRIMARY KEY REFERENCES incidents(id),
+    package_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS approval_reviews (
+    incident TEXT PRIMARY KEY REFERENCES approval_packages(incident),
+    decision TEXT NOT NULL CHECK (decision IN ('approve', 'reject')),
+    reviewer TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    reviewed_at INTEGER NOT NULL
 );
 """
 
@@ -81,6 +94,64 @@ class Store:
                              [(incident, row["evidence_id"], json.dumps(row)) for row in records])
             conn.execute("INSERT INTO timeline (incident,created,note,evidence) VALUES (?,?,?,?)",
                          (incident, created, note, json.dumps([row["evidence_id"] for row in records])))
+
+
+    def finish_investigation(self, incident, status: str, result: dict, evidence: dict, now: int):
+        # A completed diagnosis and its package become visible in the same commit.
+        package = build_package(incident, result, evidence, now) if status == "Diagnosed" else None
+        incident_id = incident["id"]
+        with self.connect() as conn:
+            updated = conn.execute(
+                "UPDATE incidents SET status=?, result=? WHERE id=? AND status='Investigating'",
+                (status, json.dumps(result), incident_id),
+            )
+            if not updated.rowcount:
+                return
+            conn.execute("INSERT INTO timeline (incident,created,note,evidence) VALUES (?,?,?,?)",
+                         (incident_id, now, f"{status} · {result['confidence']} evidence strength",
+                          json.dumps(result["evidence_ids"])))
+            if package:
+                conn.execute("INSERT INTO approval_packages VALUES (?,?)", (incident_id, json.dumps(package)))
+                conn.execute("INSERT INTO timeline (incident,created,note,evidence) VALUES (?,?,?,?)",
+                             (incident_id, now, "Remediation package prepared for human review", "[]"))
+
+    def approval_package(self, incident_id: str) -> dict | None:
+        rows = self.query(
+            """SELECT p.package_json, i.recovered, r.decision, r.reviewer, r.rationale, r.reviewed_at
+               FROM approval_packages p JOIN incidents i ON i.id=p.incident
+               LEFT JOIN approval_reviews r ON r.incident=p.incident WHERE p.incident=?""",
+            (incident_id,),
+        )
+        if not rows:
+            return None
+        row = rows[0]
+        decision = row["decision"]
+        state = {"approve": "Approved", "reject": "Rejected"}.get(decision)
+        if not state:
+            state = "Closed after recovery" if row["recovered"] is not None else "Awaiting human approval"
+        review = {key: row[key] for key in ("decision", "reviewer", "rationale", "reviewed_at")} if decision else None
+        return {
+            **json.loads(row["package_json"]), "approval_status": state,
+            "review": review, "recovered_at": row["recovered"], "changes_applied": False,
+        }
+
+    def record_review(self, incident_id: str, decision: str, reviewer: str, rationale: str, now: int) -> bool:
+        """Save a human's decision for an active package. First recorded decision wins."""
+        reviewer, rationale = reviewer.strip(), rationale.strip()
+        if decision not in ("approve", "reject") or not 1 <= len(reviewer) <= 80 or not 1 <= len(rationale) <= 500:
+            raise ValueError("Choose a decision and enter a reviewer name (1–80) and rationale (1–500).")
+        with self.connect() as conn:
+            added = conn.execute(
+                """INSERT INTO approval_reviews
+                   SELECT p.incident, ?, ?, ?, ? FROM approval_packages p JOIN incidents i ON i.id=p.incident
+                   WHERE p.incident=? AND i.recovered IS NULL AND i.status='Diagnosed'
+                   ON CONFLICT(incident) DO NOTHING""",
+                (decision, reviewer, rationale, now, incident_id),
+            )
+            if added.rowcount:
+                conn.execute("INSERT INTO timeline (incident,created,note,evidence) VALUES (?,?,?,?)",
+                             (incident_id, now, "Human review recorded in the incident store", "[]"))
+            return bool(added.rowcount)
 
 
 def apply_window(store: Store, detector, row: dict, now: int):

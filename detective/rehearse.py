@@ -22,9 +22,11 @@ def main():
         code = """import json
 from detective.store import Store
 store=Store()
+incidents=[dict(row) for row in store.query("SELECT * FROM incidents ORDER BY anchor")]
 print(json.dumps({
     "model":store.metadata("model"),
-    "incidents":[dict(row) for row in store.query("SELECT * FROM incidents ORDER BY anchor")],
+    "incidents":incidents,
+    "packages":{row["id"]:store.approval_package(row["id"]) for row in incidents},
     "decisions":[dict(row) for row in store.query("SELECT * FROM decisions ORDER BY end_at DESC LIMIT 30")],
 }))
 """
@@ -77,6 +79,11 @@ print(json.dumps({
                 outcome = json.loads(observed["result"])
                 assert observed["status"] == "Diagnosed" and outcome["cause"] == cause, outcome
                 assert outcome["confidence"] == "High" and outcome["evidence_ids"], outcome
+                package = current["packages"][observed["id"]]
+                assert package["approval_status"] == "Awaiting human approval" and package["review"] is None
+                assert not package["changes_applied"]
+                assert package["diagnosis"]["evidence_ids"] == outcome["evidence_ids"]
+                assert all(package[key] for key in ("impact", "risks", "validation", "rollback_trigger", "rollback"))
                 after = [json.loads(row["window_json"]) for row in current["decisions"]
                          if observed["anchor"] - 2 * window <= row["end_at"] <= observed["confirmed"]]
                 onset = min(row["observed_at"] for row in after
@@ -87,18 +94,29 @@ print(json.dumps({
                 if attempt == 1 and mode == "schema":
                     compose("restart", "worker")
                 # Two more faulty windows must deduplicate even across restart.
-                wait_for(lambda state: state["decisions"][0]["end_at"] >= observed["confirmed"] + 2 * window,
-                         "additional fault windows")
+                pending = wait_for(
+                    lambda state: state if state["decisions"][0]["end_at"] >= observed["confirmed"] + 2 * window else None,
+                    "additional fault windows",
+                )
+                assert pending["packages"][observed["id"]] == package
+                fault_window = json.loads(pending["decisions"][0]["window_json"])
+                assert fault_window["freshness"] >= 2 * window
                 fault("healthy")
                 wait_for(healthy, "observed recovery")
                 latest = snapshot()
                 assert {row["id"] for row in latest["incidents"]} == previous_ids
                 restored = next(row for row in latest["incidents"] if row["id"] == observed["id"])
+                closed = latest["packages"][observed["id"]]
+                assert closed["approval_status"] == "Closed after recovery" and closed["review"] is None
                 results.append(dict(rehearsal=attempt, scenario=mode, incident=observed["id"], cause=cause,
                                     confidence=outcome["confidence"], completed_windows_to_alert=delay,
                                     investigation_seconds=outcome["duration_seconds"], tool_calls=observed["calls"],
                                     input_tokens=observed["tokens_input"], output_tokens=observed["tokens_output"],
-                                    evidence_ids=outcome["evidence_ids"], recovered_at=restored["recovered"]))
+                                    evidence_ids=outcome["evidence_ids"], recovered_at=restored["recovered"],
+                                    approval_package=package, gate_at_detection=package["approval_status"],
+                                    freshness_while_waiting_seconds=fault_window["freshness"],
+                                    gate_after_presenter_reset=closed["approval_status"],
+                                    changes_applied=closed["changes_applied"]))
     finally:
         fault("healthy")
     output = json.dumps(dict(model="fixture", window_seconds=window, rehearsals=results), indent=2) + "\n"

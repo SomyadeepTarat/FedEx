@@ -31,3 +31,9 @@ The freshness threshold matched the guarded detector's detection rate and median
 All four live faults opened a single alert within two completed windows of the measured signal. The signal was the first failed-run window for schema faults and the first expired-heartbeat window for stalls. The first rehearsal restarted the worker during the schema incident and confirmed deduplication.
 
 [Degraded investigation checks](degraded-investigation.json) confirm that the running app surfaced a missing schema check as Medium confidence. With the model key absent, it opened an alert and ended Inconclusive. Both incidents recorded recovery.
+
+## Level 02 approval gate
+
+The [live Level 02 rehearsal](level2-rehearsal.json) contains both generated packages, including their cited telemetry and proposed impact, risks, validation and rollback. Each fault opened one alert in two completed windows. Both remained 20 seconds stale while their packages awaited human approval. The separate presenter reset restored freshness and closed the unreviewed packages.
+
+All 29 tests passed in Docker Compose with `RUN_PG_TESTS=1`. The suite covers denied platform writes, approval and rejection receipts, concurrent reviewers, recovery before review, and missing evidence or provider access. A separate Streamlit test with a temporary SQLite store exercised the review form and confirmed that recording approval left `changes_applied` false.

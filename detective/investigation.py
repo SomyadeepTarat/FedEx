@@ -202,9 +202,5 @@ async def investigate(store, incident, window: int, agent, reader=read_records) 
         result = issue(str(error))
     status = "Inconclusive" if result["confidence"] == "Low" else "Diagnosed"
     result.update(model=agent.model, duration_seconds=round(time.time() - started, 3))
-    with store.connect() as conn:
-        conn.execute("UPDATE incidents SET status=?, result=? WHERE id=?", (status, json.dumps(result), incident_id))
-        conn.execute("INSERT INTO timeline (incident,created,note,evidence) VALUES (?,?,?,?)",
-                     (incident_id, int(time.time()), f"{status} · {result['confidence']} evidence strength",
-                      json.dumps(result["evidence_ids"])))
+    store.finish_investigation(incident, status, result, evidence, int(time.time()))
     return result
